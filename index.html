@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Game Dam-Daman</title>
+    <title>Game Dam-Daman - Bisa Eliminasi</title>
     <style>
         body {
             display: flex;
@@ -11,12 +11,14 @@
             height: 100vh;
             background: #222;
             font-family: Arial, sans-serif;
+            color: white;
+            flex-direction: column;
         }
         .board {
             display: grid;
             grid-template-columns: repeat(8, 60px);
             grid-template-rows: repeat(8, 60px);
-            border: 4px solid white;
+            border: 5px solid #444;
         }
         .cell {
             width: 60px;
@@ -25,60 +27,50 @@
             justify-content: center;
             align-items: center;
         }
-        .dark {
-            background: #654321;
-        }
-        .light {
-            background: #f0d9b5;
-        }
+        .dark { background: #654321; }
+        .light { background: #f0d9b5; }
         .piece {
             width: 45px;
             height: 45px;
             border-radius: 50%;
             cursor: pointer;
+            transition: 0.2s;
+            z-index: 10;
         }
-        .red {
-            background: red;
-        }
-        .black {
-            background: black;
-        }
-        .selected {
-            outline: 3px solid yellow;
-        }
+        .red { background: #ff4444; border: 2px solid #800; }
+        .black { background: #333; border: 2px solid #000; }
+        .selected { outline: 4px solid yellow; transform: scale(1.1); }
+        h2 { margin-bottom: 10px; }
     </style>
 </head>
 <body>
 
+<h2 id="turn-info">Giliran: MERAH</h2>
 <div class="board" id="board"></div>
 
 <script>
     const board = document.getElementById("board");
+    const turnInfo = document.getElementById("turn-info");
     let selectedPiece = null;
+    let turn = "red"; // Merah mulai duluan
 
     const SIZE = 8;
-    let cells = [];
 
     function createBoard() {
         board.innerHTML = "";
-        cells = [];
-
         for (let row = 0; row < SIZE; row++) {
             for (let col = 0; col < SIZE; col++) {
                 const cell = document.createElement("div");
                 cell.className = "cell " + ((row + col) % 2 ? "dark" : "light");
                 cell.dataset.row = row;
                 cell.dataset.col = col;
-                cell.onclick = () => movePiece(cell);
+                cell.onclick = () => handleMove(cell);
 
-                // Bidak awal
                 if (cell.classList.contains("dark")) {
                     if (row < 3) addPiece(cell, "black");
                     if (row > 4) addPiece(cell, "red");
                 }
-
                 board.appendChild(cell);
-                cells.push(cell);
             }
         }
     }
@@ -86,24 +78,71 @@
     function addPiece(cell, color) {
         const piece = document.createElement("div");
         piece.className = "piece " + color;
+        piece.dataset.color = color;
         piece.onclick = (e) => selectPiece(e, piece);
         cell.appendChild(piece);
     }
 
     function selectPiece(e, piece) {
         e.stopPropagation();
+        // Hanya bisa pilih bidak sesuai giliran
+        if (piece.dataset.color !== turn) return;
+
         if (selectedPiece) selectedPiece.classList.remove("selected");
         selectedPiece = piece;
         piece.classList.add("selected");
     }
 
-    function movePiece(cell) {
+    function handleMove(targetCell) {
         if (!selectedPiece) return;
-        if (cell.children.length === 0 && cell.classList.contains("dark")) {
-            cell.appendChild(selectedPiece);
+        if (targetCell.children.length > 0 || !targetCell.classList.contains("dark")) return;
+
+        const startCell = selectedPiece.parentElement;
+        const startRow = parseInt(startCell.dataset.row);
+        const startCol = parseInt(startCell.dataset.col);
+        const targetRow = parseInt(targetCell.dataset.row);
+        const targetCol = parseInt(targetCell.dataset.col);
+
+        const rowDiff = targetRow - startRow;
+        const colDiff = targetCol - startCol;
+        const absRowDiff = Math.abs(rowDiff);
+        const absColDiff = Math.abs(colDiff);
+
+        let isMoveValid = false;
+
+        // LOGIKA 1: Jalan Biasa (1 langkah diagonal)
+        // Merah ke atas (negatif), Hitam ke bawah (positif)
+        if (absRowDiff === 1 && absColDiff === 1) {
+            if ((turn === "red" && rowDiff === -1) || (turn === "black" && rowDiff === 1)) {
+                isMoveValid = true;
+            }
+        }
+
+        // LOGIKA 2: Melompat/Makan (2 langkah diagonal)
+        else if (absRowDiff === 2 && absColDiff === 2) {
+            const midRow = startRow + rowDiff / 2;
+            const midCol = startCol + colDiff / 2;
+            const midCell = document.querySelector(`[data-row='${midRow}'][data-col='${midCol}']`);
+            const pieceToEat = midCell.children[0];
+
+            if (pieceToEat && pieceToEat.dataset.color !== turn) {
+                // Hapus bidak lawan
+                midCell.removeChild(pieceToEat);
+                isMoveValid = true;
+            }
+        }
+
+        if (isMoveValid) {
+            targetCell.appendChild(selectedPiece);
             selectedPiece.classList.remove("selected");
             selectedPiece = null;
+            switchTurn();
         }
+    }
+
+    function switchTurn() {
+        turn = (turn === "red") ? "black" : "red";
+        turnInfo.innerText = "Giliran: " + turn.toUpperCase();
     }
 
     createBoard();
@@ -111,4 +150,3 @@
 
 </body>
 </html>
-
